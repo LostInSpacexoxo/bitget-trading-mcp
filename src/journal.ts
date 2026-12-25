@@ -15,6 +15,7 @@ import { product, symbol, side, amount, ToolError } from "./schema.js";
 
 const state = z.enum([
   "submitting",
+  "rejected",
   "open",
   "cancelPending",
   "filled",
@@ -38,9 +39,12 @@ type Reservation = Pick<
   "productType" | "symbol" | "side" | "price" | "size"
 >;
 export const active = (o: Tracked) =>
-  o.status !== "cancelled" && o.status !== "filled";
+  o.status === "submitting" ||
+  o.status === "open" ||
+  o.status === "cancelPending";
 const next: Record<State, State[]> = {
-  submitting: ["open", "filled", "cancelled"],
+  submitting: ["open", "filled", "cancelled", "rejected"],
+  rejected: [],
   open: ["cancelPending", "filled", "cancelled"],
   cancelPending: ["open", "cancelled", "filled"],
   filled: [],

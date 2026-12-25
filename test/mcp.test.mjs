@@ -354,3 +354,44 @@ test("lost acknowledgement survives restart, holds cap, and recovers by tracked 
   );
   assert.equal(mock.requests.filter((r) => r.method === "POST").length, writes);
 });
+test("definite rejection releases a slot and a pending cancellation holds it until confirmed", async (t) => {
+  const { mock, start } = await setup(t);
+  const a = await start("http", {
+    args: ["--live", "--max-open-orders", "1"],
+    env: credentials(),
+  });
+  mock.flags.rejectNext = true;
+  const rejected = await error(
+    a,
+    "place_bitget_order",
+    { ...order, dryRun: false },
+    "ORDER_REJECTED",
+  );
+  assert.equal(rejected.exchangeCode, "43012");
+  const { order: placed } = await a.call("place_bitget_order", {
+    ...order,
+    dryRun: false,
+  });
+  mock.flags.delayCancel = true;
+  const cancel = await a.call("cancel_bitget_order", {
+    clientOid: placed.clientOid,
+    dryRun: false,
+  });
+  assert.equal(cancel.order.status, "cancelPending");
+  await error(
+    a,
+    "place_bitget_order",
+    { ...order, dryRun: false },
+    "MAX_OPEN_ORDERS",
+  );
+  assert.equal(
+    (await a.call("list_tracked_orders")).orders[0].status,
+    "rejected",
+  );
+  mock.orders.get(placed.clientOid).status = "cancelled";
+  assert.equal(
+    (await a.call("place_bitget_order", { ...order, dryRun: false })).order
+      .status,
+    "open",
+  );
+});

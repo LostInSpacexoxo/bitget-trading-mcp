@@ -102,7 +102,7 @@ export declare class Trading {
             side: "buy" | "sell";
             price: string;
             size: string;
-            status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+            status: "open" | "submitting" | "rejected" | "cancelPending" | "filled" | "cancelled";
             updatedAt: number;
             orderId?: string | undefined;
         };
@@ -116,7 +116,7 @@ export declare class Trading {
             side: "buy" | "sell";
             price: string;
             size: string;
-            status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+            status: "open" | "submitting" | "rejected" | "cancelPending" | "filled" | "cancelled";
             updatedAt: number;
             orderId?: string | undefined;
         };

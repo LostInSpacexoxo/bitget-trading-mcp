@@ -5,6 +5,7 @@ export async function exchange() {
   const orders = new Map(),
     requests = [];
   const flags = {
+    rejectNext: false,
     dropNext: false,
     statusUnavailable: false,
     delayCancel: false,
@@ -132,6 +133,14 @@ export async function exchange() {
         break;
       case "/api/v2/spot/trade/place-order":
       case "/api/v2/mix/order/place-order": {
+        if (flags.rejectNext) {
+          flags.rejectNext = false;
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({ code: "43012", msg: "Insufficient balance" }),
+          );
+          return;
+        }
         data = { clientOid: id, orderId: String(orders.size + 1) };
         orders.set(id, { ...data, symbol: body.symbol, status: "live" });
         if (flags.dropNext) {

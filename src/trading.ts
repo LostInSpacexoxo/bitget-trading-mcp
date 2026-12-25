@@ -5,6 +5,19 @@ import { decimal, D, roundOrder } from "./math.js";
 import { MarketData, matching, perpetual } from "./market.js";
 import { ToolError, type Order } from "./schema.js";
 
+// These Bitget response codes expressly reject the quantity, price or balance.
+const placementRejections = new Set([
+  "43005",
+  "43006",
+  "43007",
+  "43008",
+  "43009",
+  "43010",
+  "43011",
+  "43012",
+  "43027",
+  "43028",
+]);
 async function pages<T extends { orderId: string }>(
   load: (cursor?: string) => Promise<{ rows: T[]; cursor?: string }>,
 ) {
@@ -157,7 +170,7 @@ export class Trading {
     };
   }
   // Release capacity only on a matching, positively identified terminal order.
-  private async refresh(row: Tracked) {
+  private async refresh(row: Tracked, retryCancel = false) {
     const { symbol, clientOid, productType } = row;
     let found:
       | { symbol: string; clientOid: string; orderId: string; status: string }
@@ -196,6 +209,7 @@ export class Trading {
       case "live":
       case "new":
       case "partially_filled":
+        if (row.status === "cancelPending" && !retryCancel) return row;
         status = "open";
         break;
       default:
@@ -206,9 +220,9 @@ export class Trading {
       : this.journal.transition(row, status, found.orderId);
   }
   async place(input: Order, dryRun = true) {
-    if (!dryRun) this.live();
+    if (dryRun === false) this.live();
     const view = await this.preview(input);
-    if (dryRun) return view;
+    if (dryRun !== false) return view;
     if (view.warnings.length)
       throw new ToolError(
         "INVALID_ORDER",
@@ -245,7 +259,16 @@ export class Trading {
           : await this.sdk.spotSubmitOrder({ ...payload, clientOid });
       if (!data?.orderId || data.clientOid !== clientOid) throw new Error();
       orderId = data.orderId;
-    } catch {
+    } catch (e) {
+      const code = (e as { body?: { code?: unknown } } | null)?.body?.code;
+      if (typeof code === "string" && placementRejections.has(code)) {
+        await this.journal.transition(row, "rejected");
+        throw new ToolError(
+          "ORDER_REJECTED",
+          "Bitget rejected the limit order.",
+          { clientOid, exchangeCode: code },
+        );
+      }
       throw new ToolError(
         "SUBMISSION_UNCONFIRMED",
         "Placement outcome is unconfirmed. The reservation still counts toward the cap.",
@@ -258,7 +281,7 @@ export class Trading {
     };
   }
   async cancel(clientOid: string, dryRun = true) {
-    if (!dryRun) this.live();
+    if (dryRun === false) this.live();
     let row = (await this.journal.list()).find(
       (o) => o.clientOid === clientOid,
     );
@@ -272,8 +295,8 @@ export class Trading {
         "ORDER_TERMINAL",
         "Tracked order is already terminal.",
       );
-    if (dryRun) return { dryRun: true, order: row };
-    if (row.status !== "open") row = await this.refresh(row);
+    if (dryRun !== false) return { dryRun: true, order: row };
+    if (row.status !== "open") row = await this.refresh(row, true);
     if (!active(row)) return { dryRun: false, order: row };
     if (row.status !== "open")
       throw new ToolError(

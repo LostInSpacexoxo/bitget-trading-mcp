@@ -2,6 +2,7 @@ import { z } from "zod";
 declare const state: z.ZodEnum<{
     open: "open";
     submitting: "submitting";
+    rejected: "rejected";
     cancelPending: "cancelPending";
     filled: "filled";
     cancelled: "cancelled";
@@ -23,6 +24,7 @@ declare const record: z.ZodObject<{
     status: z.ZodEnum<{
         open: "open";
         submitting: "submitting";
+        rejected: "rejected";
         cancelPending: "cancelPending";
         filled: "filled";
         cancelled: "cancelled";
@@ -47,7 +49,7 @@ export declare class Journal {
         side: "buy" | "sell";
         price: string;
         size: string;
-        status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+        status: "open" | "submitting" | "rejected" | "cancelPending" | "filled" | "cancelled";
         updatedAt: number;
         orderId?: string | undefined;
     }[]>;
@@ -58,7 +60,7 @@ export declare class Journal {
         side: "buy" | "sell";
         price: string;
         size: string;
-        status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+        status: "open" | "submitting" | "rejected" | "cancelPending" | "filled" | "cancelled";
         updatedAt: number;
         orderId?: string | undefined;
     }>;
@@ -69,7 +71,7 @@ export declare class Journal {
         side: "buy" | "sell";
         price: string;
         size: string;
-        status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+        status: "open" | "submitting" | "rejected" | "cancelPending" | "filled" | "cancelled";
         updatedAt: number;
         orderId?: string | undefined;
     }>;

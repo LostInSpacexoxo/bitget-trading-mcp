@@ -6,6 +6,7 @@ import { z } from "zod";
 import { product, symbol, side, amount, ToolError } from "./schema.js";
 const state = z.enum([
     "submitting",
+    "rejected",
     "open",
     "cancelPending",
     "filled",
@@ -22,9 +23,12 @@ const record = z.strictObject({
     updatedAt: z.number().int().positive(),
     orderId: z.string().min(1).max(128).optional(),
 });
-export const active = (o) => o.status !== "cancelled" && o.status !== "filled";
+export const active = (o) => o.status === "submitting" ||
+    o.status === "open" ||
+    o.status === "cancelPending";
 const next = {
-    submitting: ["open", "filled", "cancelled"],
+    submitting: ["open", "filled", "cancelled", "rejected"],
+    rejected: [],
     open: ["cancelPending", "filled", "cancelled"],
     cancelPending: ["open", "cancelled", "filled"],
     filled: [],
