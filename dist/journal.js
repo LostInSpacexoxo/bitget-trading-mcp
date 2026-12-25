@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, writeFileSync, } from "node:fs";
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, } from "node:fs";
 import { join } from "node:path";
 import lockfile from "proper-lockfile";
 import { z } from "zod";
@@ -54,29 +54,38 @@ export class Journal {
         this.directory = directory;
         this.file = join(directory, "orders.jsonl");
     }
-    load() {
-        let contents = "";
+    read(name) {
         try {
-            contents = readFileSync(this.file, "utf8");
+            return readFileSync(name, "utf8");
         }
         catch (e) {
             if (e.code !== "ENOENT")
                 throw e;
+            return undefined;
         }
+    }
+    load() {
+        const contents = this.read(this.file);
+        const checkpoint = this.read(join(this.directory, "orders.head"));
         const rows = new Map();
+        let reachedCheckpoint = checkpoint === undefined;
         let head = "";
         try {
-            if (contents && !contents.endsWith("\n"))
+            if (contents !== undefined && !contents.endsWith("\n"))
                 throw new Error();
-            for (const line of contents.split("\n").slice(0, -1)) {
+            for (const line of (contents ?? "").split("\n").slice(0, -1)) {
                 const entry = JSON.parse(line);
                 const row = record.parse(entry.order);
                 if (!valid(rows.get(row.clientOid), row) ||
                     checksum(head, row) !== entry.hash)
                     throw new Error();
                 head = entry.hash;
+                if (head === checkpoint)
+                    reachedCheckpoint = true;
                 rows.set(row.clientOid, row);
             }
+            if (!reachedCheckpoint)
+                throw new Error();
         }
         catch {
             throw new ToolError("JOURNAL_CORRUPT", "Journal validation failed. Preserve the file and reconcile with the exchange.");
@@ -108,16 +117,28 @@ export class Journal {
                 const row = record.parse(order);
                 if (!valid(rows.get(row.clientOid), row))
                     throw new ToolError("ORDER_STATE_CHANGED", "Invalid journal state transition.");
+                const hash = checksum(head, row);
                 const fd = openSync(this.file, "a", 0o600);
                 try {
-                    writeFileSync(fd, JSON.stringify({ order: row, hash: checksum(head, row) }) + "\n");
+                    writeFileSync(fd, JSON.stringify({ order: row, hash }) + "\n");
                     fsyncSync(fd);
                 }
                 finally {
                     closeSync(fd);
                 }
-                // Persist the directory entry for the first reservation, where supported.
-                if (process.platform !== "win32" && rows.size === 0) {
+                // A durable checkpoint detects removal of even a complete JSONL suffix.
+                // After a crash the old checkpoint may still reference an earlier valid record.
+                const temporary = join(this.directory, "orders.head.tmp");
+                const checkpointFd = openSync(temporary, "w", 0o600);
+                try {
+                    writeFileSync(checkpointFd, hash);
+                    fsyncSync(checkpointFd);
+                }
+                finally {
+                    closeSync(checkpointFd);
+                }
+                renameSync(temporary, join(this.directory, "orders.head"));
+                if (process.platform !== "win32") {
                     const dir = openSync(this.directory, "r");
                     try {
                         fsyncSync(dir);
@@ -152,6 +173,13 @@ export class Journal {
     transition(snapshot, status, orderId = snapshot.orderId) {
         return this.transaction((rows, append) => {
             const current = rows.get(snapshot.clientOid);
+            // A concurrent status lookup can observe acceptance before the submit response.
+            if (snapshot.status === "submitting" &&
+                status === "open" &&
+                current?.orderId === orderId &&
+                orderId &&
+                current)
+                return current;
             if (!current ||
                 current.status !== snapshot.status ||
                 current.updatedAt !== snapshot.updatedAt)

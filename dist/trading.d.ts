@@ -96,15 +96,15 @@ export declare class Trading {
     } | {
         dryRun: boolean;
         order: {
-            status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
-            orderId: string | undefined;
-            updatedAt: number;
             clientOid: string;
             productType: "SPOT" | "USDT-FUTURES";
             symbol: string;
             side: "buy" | "sell";
             price: string;
             size: string;
+            status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+            updatedAt: number;
+            orderId?: string | undefined;
         };
     }>;
     cancel(clientOid: string, dryRun?: boolean): Promise<{

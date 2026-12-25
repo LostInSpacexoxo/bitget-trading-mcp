@@ -1,10 +1,11 @@
+import { debuglog } from "node:util";
 import { Trading } from "./trading.js";
 import { ToolError } from "./schema.js";
 export { createServer } from "./server.js";
 export { config } from "./config.js";
 export async function createTrading(settings, loopbackFixture) {
     if (process.env.BITGETTRACE ||
-        process.env.NODE_DEBUG?.match(/\b(http2?|https|tls|\*)\b/i))
+        ["http", "http2", "https", "tls"].some((name) => debuglog(name).enabled))
         throw new ToolError("UNSAFE_TRACE", "Disable SDK and HTTP tracing before starting the server.");
     if (loopbackFixture &&
         (loopbackFixture.protocol !== "http:" ||

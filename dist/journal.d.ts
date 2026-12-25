@@ -37,6 +37,7 @@ export declare class Journal {
     private readonly directory;
     private readonly file;
     constructor(directory: string);
+    private read;
     private load;
     private transaction;
     list(): Promise<{
@@ -62,15 +63,15 @@ export declare class Journal {
         orderId?: string | undefined;
     }>;
     transition(snapshot: Tracked, status: State, orderId?: string | undefined): Promise<{
-        status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
-        orderId: string | undefined;
-        updatedAt: number;
         clientOid: string;
         productType: "SPOT" | "USDT-FUTURES";
         symbol: string;
         side: "buy" | "sell";
         price: string;
         size: string;
+        status: "open" | "submitting" | "cancelPending" | "filled" | "cancelled";
+        updatedAt: number;
+        orderId?: string | undefined;
     }>;
 }
 export {};
