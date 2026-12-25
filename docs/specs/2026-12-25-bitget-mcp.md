@@ -18,3 +18,7 @@ All twelve requested tools expose validated arguments and MCP annotations. Both 
 ## Test plan
 
 Exercise normalization, rounding, depth, valuation, safety gates, caps and journal recovery offline. Drive both MCP transports and the real signed SDK against loopback fixtures, checking broker and authentication headers. Run typecheck, build, Prettier, offline tests and packed installation verification. Check the live suite's disabled exit code only. Document a separate opt-in smoke test for public reads and dry runs.
+
+## SDK compatibility
+
+The pinned SDK routes its public spot symbol, ticker, depth and candle helpers through its private request method. Use its public RestClientV2.get method for these four routes with the same SDK parameter and response types. Verify keyless calls at the mock HTTP boundary.
