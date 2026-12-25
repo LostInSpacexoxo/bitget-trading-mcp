@@ -139,6 +139,25 @@ The optional live-data smoke test contacts Bitget’s public v2 endpoints over b
 BITGET_MCP_LIVE_DATA=1 npm run test:live
 ```
 
+## Verified live output
+
+Real keyless MCP session run on 2026-12-25 against Bitget v2 public endpoints over both stdio and Streamable HTTP (`BITGET_MCP_LIVE_DATA=1 npm run test:live` passed on both transports, plus direct tool calls):
+
+```json
+// stdio tools/list -> 12 tools
+// stdio get_bitget_ticker { "productType": "SPOT", "symbol": "BTCUSDT" }
+{"productType":"SPOT","symbol":"BTCUSDT","last":"49846.26","bid":"49849.99","ask":"49850","mid":"49849.995","spreadBps":"0.002006018255","baseVolume24h":"6754.489105","quoteVolume24h":"335989221.748459","timestamp":1798237752616}
+
+// stdio get_bitget_funding_and_oi { "symbol": "BTCUSDT" }
+{"symbol":"BTCUSDT","productType":"USDT-FUTURES","fundingRate":"-0.00002","nextFundingTime":1798243200000,"intervalHours":"8","annualizedCarryPct":"-2.19","openInterestBase":"40545.842100000344","openInterestUsd":"2020796661.0955971448912","markPrice":"49839.8","indexPrice":"49865.1423913043478277","deviationBps":"-5.082185689049"}
+
+// stdio place_bitget_order (dryRun default) { "productType": "SPOT", "symbol": "BTCUSDT", "side": "buy", "price": "50000", "size": "0.0001" }
+{"dryRun":true,"productType":"SPOT","payload":{"symbol":"BTCUSDT","side":"buy","price":"50000","size":"0.0001","force":"gtc","orderType":"limit"},"usdNotional":"5","maxNotionalUsd":"100","withinNotionalCap":true,"openTrackedOrders":0,"maxOpenOrders":5,"withinOpenOrderCap":true,"warnings":[],"allowed":true}
+
+// http get_bitget_ticker { "productType": "USDT-FUTURES", "symbol": "ETHUSDT" }
+{"productType":"USDT-FUTURES","symbol":"ETHUSDT","last":"1589.06","bid":"1589.06","ask":"1589.07","mid":"1589.065","spreadBps":"0.062930087819","baseVolume24h":"695303.37","quoteVolume24h":"1101131556.2126","timestamp":1798237754230}
+```
+
 ## License
 
 [MIT](LICENSE)
